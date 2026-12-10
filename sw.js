@@ -1,7 +1,7 @@
 // Network-first for our own files so friends always get the latest version,
 // with a cached copy so the app still opens if the connection blips.
-const CACHE = 'shareroom-v10';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'vendor/peerjs.min.js', 'vendor/plus-jakarta-sans-latin.woff2'];
+const CACHE = 'shareroom-v11';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'vendor/peerjs.min.js', 'vendor/qrcode.js', 'vendor/plus-jakarta-sans-latin.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

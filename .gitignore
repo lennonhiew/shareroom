@@ -1,0 +1,7 @@
+# Phone Bridge build output and local runtime files (the zip goes to GitHub Releases)
+bridge/build/
+bridge/dist/
+bridge/uxplay/
+bridge/*.log
+bridge/*.log.old
+bridge/gst-registry.bin

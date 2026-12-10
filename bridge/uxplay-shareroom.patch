@@ -1,0 +1,22 @@
+--- a/renderers/audio_renderer.c	2026-12-10 09:59:44.000000000 +0800
++++ b/renderers/audio_renderer.c	2026-12-11 00:45:04.072044700 +0800
+@@ -71,7 +71,7 @@
+ static gboolean check_plugins (void)
+ {
+     GstRegistry *registry = NULL;
+-    const gchar *needed[] = { "app", "libav", "playback", "autodetect", "videoparsersbad",  NULL};
++    const gchar *needed[] = { "app", "libav", NULL}; /* ShareRoom: bundles only the plugins it uses */
+     const gchar *gst[] = {"plugins-base", "libav", "plugins-base", "plugins-good", "plugins-bad", NULL};
+     registry = gst_registry_get ();
+     gboolean ret = TRUE;
+--- a/renderers/video_renderer.c	2026-12-10 09:59:44.000000000 +0800
++++ b/renderers/video_renderer.c	2026-12-11 01:15:52.404578100 +0800
+@@ -392,7 +392,7 @@
+                 append_videoflip(launch, &videoflip[0], &videoflip[1]);
+                 g_string_append(launch, converter);
+                 g_string_append(launch, " ! ");
+-                g_string_append(launch, "videoscale ! ");
++                if (!getenv("UXPLAY_NO_VIDEOSCALE")) g_string_append(launch, "videoscale ! "); /* ShareRoom: keep GPU frames on the GPU */
+                 if (jpeg_pipeline) {
+                     g_string_append(launch, " imagefreeze allow-replace=TRUE ! textoverlay name=metadata_overlay ! ");
+                 }

@@ -12,6 +12,7 @@
 <!-- everything is served from this site (no Google Fonts / jsDelivr) so it also loads where those are blocked, e.g. mainland China -->
 <link rel="preload" href="vendor/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js" defer></script>
 <style>
 @font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 400 800; font-display: swap; src: url(vendor/plus-jakarta-sans-latin.woff2) format("woff2"); }
 /* ---------- tokens ---------- */
@@ -212,6 +213,69 @@ main.chat-closed { grid-template-columns: 1fr 0px; }
   100% { opacity: 0; transform: translate(calc(var(--dx) * -0.5), -320px) }
 }
 
+/* share menu: grows up from the Share button */
+.menu { position: absolute; bottom: calc(100% + 12px); left: 50%; width: 290px; display: grid; gap: 2px; padding: 6px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 16px 40px -12px #000c; transform-origin: 50% 100%; transform: translateX(-50%) scale(0.94); opacity: 0; pointer-events: none; transition: opacity 140ms, transform 200ms var(--ease-out); z-index: 12; }
+.menu.open { opacity: 1; transform: translateX(-50%) scale(1); pointer-events: auto; }
+.mitem { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 12px; text-align: left; transition: background-color 120ms, transform 120ms var(--ease-out); }
+.mitem:hover { background: var(--raised); }
+.mitem:active { transform: scale(0.98); }
+.mitem:disabled { opacity: .4; cursor: not-allowed; transform: none; background: none; }
+.mitem .ic { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--ink); border: 1px solid var(--line); color: var(--lilac-2); }
+.mitem b { display: block; font-weight: 700; }
+.mitem small { display: block; color: var(--muted); font-size: 12px; font-weight: 500; }
+.mitem .state { font-size: 12px; font-weight: 800; color: var(--muted); }
+.mitem.on .ic { background: var(--coral); border-color: var(--coral); color: #1a0d08; }
+.mitem.on .state { color: var(--coral); }
+
+/* layout switch in the top bar */
+.layout-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--ink); border: 1px solid var(--line); }
+.layout-seg button { width: 32px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: var(--muted); transition: background-color 150ms, color 150ms; }
+.layout-seg button.sel { background: var(--raised); color: var(--text); }
+.layout-seg svg { width: 17px; height: 17px; }
+
+/* spotlight: one big share, the rest in a strip */
+#tiles.spot { grid-template-columns: minmax(0, 1fr) 220px; grid-auto-rows: min-content; align-content: start; }
+#tiles.spot .tile.big { grid-column: 1; grid-row: 1 / span 20; aspect-ratio: auto; height: calc(100vh - 56px - 124px); }
+#tiles.spot .tile:not(.big) { grid-column: 2; cursor: pointer; }
+#tiles.spot .tile:not(.big) .tools, #tiles.spot .tile:not(.big) .stats, #tiles.spot .tile:not(.big) .mbar { display: none; }
+#tiles.spot .tile:not(.big) canvas { pointer-events: none; }
+/* phones and other tall pictures get a tall tile instead of a thin strip in a wide box */
+.tile.tall:not(.focus):not(.big) { aspect-ratio: var(--ar); height: min(calc(100vh - 56px - 150px), 760px); width: auto; justify-self: center; }
+#tiles.spot .tile.tall:not(.big) { height: 300px; }
+.tile.mirror video { transform: scaleX(-1); }
+
+/* laser pointer that follows a friend's mouse */
+.laser { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px #0d112099, 0 0 16px 4px var(--c); pointer-events: none; transition: left 60ms linear, top 60ms linear, opacity 200ms; z-index: 3; }
+.laser span { position: absolute; left: 16px; top: -4px; background: var(--c); color: #0D1120; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 6px; white-space: nowrap; }
+
+/* watch-together controls */
+.mbar { position: absolute; left: 10px; right: 10px; bottom: 44px; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 12px; background: #0d1120d9; backdrop-filter: blur(10px); opacity: 0; transform: translateY(4px); transition: opacity 160ms, transform 200ms var(--ease-out); z-index: 2; }
+.tile:hover .mbar, .tile:focus-within .mbar, .tile.paused .mbar { opacity: 1; transform: none; }
+@media (hover: none) { .mbar { opacity: 1; transform: none; } }
+.mbar input { flex: 1; min-width: 0; accent-color: var(--coral); }
+.mbar .time { font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tile .waiting { position: absolute; inset: 0; display: grid; place-content: center; gap: 8px; text-align: center; padding: 24px; color: var(--muted); font-size: 13px; background: var(--surface); }
+
+/* steps in the phone dialog */
+.steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.step { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 12px; border-radius: 14px; background: var(--ink); border: 1px solid var(--line); transition: border-color 200ms, opacity 200ms; }
+.step .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: var(--raised); color: var(--muted); transition: background-color 200ms, color 200ms; }
+.step.active { border-color: var(--lilac); }
+.step.active .n { background: var(--lilac); color: #fff; }
+.step.done .n { background: var(--mint); color: #0D1120; }
+.step.later { opacity: .5; }
+.step p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.step .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.step .acts .btn { height: 36px; padding: 0 12px; font-size: 13px; }
+.step b.pcname { color: var(--text); }
+.waitdot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--lilac-2); animation: blink 1.2s ease-in-out infinite; }
+
+/* invite with QR */
+.qr { justify-self: center; width: 220px; height: 220px; padding: 12px; border-radius: 16px; background: #fff; }
+.qr svg { width: 100%; height: 100%; display: block; }
+.invite-code { justify-self: center; font: 800 26px/1 ui-monospace, Consolas, monospace; letter-spacing: .22em; }
+.invite-url { font-size: 12px; color: var(--muted); text-align: center; overflow-wrap: anywhere; margin: -6px 0 0; }
+
 /* ---------- side panel ---------- */
 aside { min-width: 0; overflow: hidden; border-left: 1px solid var(--line); background: var(--surface); }
 .panel { width: 360px; height: 100%; display: grid; grid-template-rows: auto 1fr auto auto; }
@@ -316,6 +380,13 @@ dialog[open]::backdrop { animation: fade-in 200ms; }
   .dbtn .lbl { display: none; }
   .vol input { display: none; }
   .tools { max-width: calc(100% - 70px); }
+  #tiles.spot { grid-template-columns: 1fr; }
+  #tiles.spot .tile.big { grid-row: auto; height: min(62vh, 640px); }
+  #tiles.spot .tile:not(.big) { grid-column: 1; }
+  .tile.tall:not(.focus):not(.big) { height: min(70vh, 640px); }
+  .layout-seg { display: none; }
+  .menu { left: 0; transform: scale(0.94); transform-origin: 20% 100%; width: min(290px, calc(100vw - 24px)); }
+  .menu.open { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
@@ -360,6 +431,16 @@ dialog[open]::backdrop { animation: fade-in 200ms; }
   <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></symbol>
   <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
   <symbol id="i-bad" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></symbol>
+  <symbol id="i-spot" viewBox="0 0 24 24"><rect x="2" y="3" width="14" height="18" rx="2"/><rect x="18" y="3" width="4" height="5" rx="1"/><rect x="18" y="10" width="4" height="5" rx="1"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4"/></symbol>
   <symbol id="i-logo" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="9" fill="#8B7CFF" stroke="none"/><rect x="7" y="9" width="18" height="12" rx="2.5" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M13 25h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="23.5" cy="9" r="3.5" fill="#FF7A59" stroke="#8B7CFF" stroke-width="2"/></symbol>
 </svg>
 <script>function I(n, c = '') { return `<svg class="i ${c}"><use href="#i-${n}"/></svg>`; }</script>
@@ -374,6 +455,8 @@ dialog[open]::backdrop { animation: fade-in 200ms; }
       <span><svg class="i sm"><use href="#i-share"/></svg><span data-i18n="f_share">Screen share</span></span>
       <span><svg class="i sm"><use href="#i-headphones"/></svg><span data-i18n="f_voice">Voice</span></span>
       <span><svg class="i sm"><use href="#i-chat"/></svg><span data-i18n="f_chat">Chat &amp; files</span></span>
+      <span><svg class="i sm"><use href="#i-phone"/></svg><span data-i18n="f_phone">iPhone mirroring</span></span>
+      <span><svg class="i sm"><use href="#i-film"/></svg><span data-i18n="f_movie">Watch together</span></span>
       <span><svg class="i sm"><use href="#i-pencil"/></svg><span data-i18n="f_draw">Draw on screens</span></span>
     </div>
   </div>
@@ -398,8 +481,13 @@ dialog[open]::backdrop { animation: fade-in 200ms; }
   <div class="topbar">
     <div class="brand"><svg class="logo"><use href="#i-logo"/></svg><span class="hide-sm">ShareRoom</span></div>
     <button class="code-pill" id="codePill" title="Copy invite" data-i18n-title="copy_invite"><span id="roomCode"></span><span class="swap"><svg class="i sm cp"><use href="#i-copy"/></svg><svg class="i sm ok"><use href="#i-check"/></svg></span></button>
+    <button class="btn ghost icon-btn" id="qrBtn" title="Invite with a QR code" data-i18n-title="qr_tip"><svg class="i"><use href="#i-qr"/></svg></button>
     <span class="count" id="count"></span>
     <span class="spacer"></span>
+    <div class="layout-seg" id="layoutSeg" hidden>
+      <button type="button" data-v="grid" title="Grid" data-i18n-title="lay_grid"><svg class="i"><use href="#i-grid"/></svg></button>
+      <button type="button" data-v="spot" title="Spotlight" data-i18n-title="lay_spot"><svg class="i"><use href="#i-spot"/></svg></button>
+    </div>
     <button class="btn ghost" id="installBtn" hidden><svg class="i"><use href="#i-install"/></svg><span class="hide-sm" data-i18n="install">Install app</span></button>
     <button class="lang-toggle" id="langRoom" type="button" data-i18n="lang_btn" data-i18n-title="lang_tip">中文</button>
     <button class="btn ghost icon-btn" id="settingsBtn" title="Settings" data-i18n-title="settings"><svg class="i"><use href="#i-sliders"/></svg></button>
@@ -414,12 +502,17 @@ dialog[open]::backdrop { animation: fade-in 200ms; }
           <p data-i18n="empty_p">Go live and your friends see your screen instantly. Several people can share at once.</p>
           <div class="row">
             <button class="btn primary" id="emptyShare"><svg class="i"><use href="#i-share"/></svg><span data-i18n="share_your_screen">Share your screen</span></button>
+            <button class="btn" id="emptyPhone"><svg class="i"><use href="#i-phone"/></svg><span data-i18n="src_phone">iPhone</span></button>
             <button class="btn" id="emptyInvite"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="copy_invite">Copy invite</span></button>
           </div>
         </div>
       </div>
       <div id="dock">
-        <button class="dbtn" id="share" data-i18n-tip="share_your_screen" data-tip="Share your screen"><svg class="i"><use href="#i-share"/></svg><span class="lbl" data-i18n="share">Share</span></button>
+        <div class="pop-wrap">
+          <button class="dbtn" id="share" data-i18n-tip="share_tip" data-tip="Share something" aria-haspopup="true" aria-expanded="false"><svg class="i"><use href="#i-share"/></svg><span class="lbl" data-i18n="share">Share</span></button>
+          <div class="menu" id="shareMenu" role="menu"></div>
+        </div>
+        <input id="movieIn" type="file" accept="video/*,audio/*,.mkv" hidden>
         <button class="dbtn" id="voice" data-i18n-tip="join_voice" data-tip="Join voice"><svg class="i"><use href="#i-headphones"/></svg><span class="lbl" data-i18n="voice">Voice</span></button>
         <button class="dbtn" id="mute" hidden data-i18n-tip="mute" data-tip="Mute"><svg class="i"><use href="#i-mic"/></svg></button>
         <span class="dsep"></span>
@@ -457,7 +550,7 @@ dialog[open]::backdrop { animation: fade-in 200ms; }
   <div class="dlg-head"><h2 data-i18n="settings">Settings</h2><button class="btn ghost icon-btn" id="closeSettings" title="Close" data-i18n-title="close"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-body">
     <div><h5 data-i18n="q_h">SCREEN QUALITY</h5>
-      <div class="seg" data-key="quality"><button data-v="auto" data-i18n="auto">Auto</button><button data-v="720-60">720p 60</button><button data-v="1080">1080p 30</button><button data-v="1080-60">1080p 60</button><button data-v="source" data-i18n="max">Max</button></div>
+      <div class="seg" data-key="quality"><button data-v="auto" data-i18n="auto">Auto</button><button data-v="720-60">720p 60</button><button data-v="1080-60">1080p 60</button><button data-v="1440-60">1440p 60</button><button data-v="source" data-i18n="max">Max</button></div>
       <p class="note" id="gpuNote" style="margin:8px 0 0"></p>
     </div>
     <div><h5 data-i18n="mode_h">OPTIMISE FOR</h5>
@@ -465,10 +558,43 @@ dialog[open]::backdrop { animation: fade-in 200ms; }
     </div>
     <p class="note" data-i18n="q_note">Quality changes apply the next time you share.</p>
     <label class="toggle"><span><span data-i18n="s_audio">Share computer sound</span><small data-i18n="s_audio_d">Friends hear your game or video</small></span><input type="checkbox" class="switch" data-key="audio"></label>
+    <label class="toggle"><span><span data-i18n="s_replay">Instant replay</span><small data-i18n="s_replay_d">Keeps the last 30 seconds of every share so the clip button can save it</small></span><input type="checkbox" class="switch" data-key="replay"></label>
     <label class="toggle"><span><span data-i18n="s_ptt">Push-to-talk</span><small data-i18n="s_ptt_d">Hold Space to talk in voice</small></span><input type="checkbox" class="switch" data-key="ptt"></label>
     <label class="toggle"><span><span data-i18n="s_sounds">Sound effects</span><small data-i18n="s_sounds_d">Joins, leaves and messages</small></span><input type="checkbox" class="switch" data-key="sounds"></label>
     <label class="toggle"><span><span data-i18n="s_notify">Desktop notifications</span><small data-i18n="s_notify_d">When a message arrives in the background</small></span><input type="checkbox" class="switch" data-key="notify"></label>
     <button class="btn" id="netTestBtn2" type="button"><svg class="i"><use href="#i-activity"/></svg><span data-i18n="nettest">Connection test</span></button>
+  </div>
+</dialog>
+
+<dialog id="phoneDlg">
+  <div class="dlg-head"><h2 data-i18n="ph_title">Share your iPhone</h2><button class="btn ghost icon-btn" id="closePhone" title="Close" data-i18n-title="close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <ol class="steps">
+      <li class="step" id="phStep1"><span class="n">1</span><div>
+        <b data-i18n="ph_s1">Open Phone Bridge on this PC</b>
+        <p id="phS1p" data-i18n="ph_s1p">A small helper that lets your iPhone mirror to this computer.</p>
+        <div class="acts" id="phS1acts">
+          <button class="btn primary" id="phOpen" type="button" data-i18n="ph_open">Open Phone Bridge</button>
+          <a class="btn" id="phGet" href="https://github.com/lennonhiew/shareroom/releases/latest/download/ShareRoom-PhoneBridge.zip" data-i18n="ph_get">Download it</a>
+        </div>
+      </div></li>
+      <li class="step" id="phStep2"><span class="n">2</span><div>
+        <b data-i18n="ph_s2">Mirror your iPhone</b>
+        <p id="phS2p"></p>
+      </div></li>
+    </ol>
+    <p class="note" style="margin:0" data-i18n="ph_note">Your iPhone and this PC need to be on the same Wi-Fi. The first time, Windows asks to let Phone Bridge through the firewall: allow it.</p>
+  </div>
+</dialog>
+
+<dialog id="inviteDlg">
+  <div class="dlg-head"><h2 data-i18n="inv_title">Invite friends</h2><button class="btn ghost icon-btn" id="closeInvite" title="Close" data-i18n-title="close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <p class="note" style="margin:0" data-i18n="inv_p">Scan with a phone camera to join, or send the link.</p>
+    <div class="qr" id="qrBox"></div>
+    <div class="invite-code" id="inviteCode"></div>
+    <p class="invite-url" id="inviteUrl"></p>
+    <button class="btn primary" id="inviteCopy" type="button"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="copy_invite">Copy invite</span></button>
   </div>
 </dialog>
 
@@ -491,8 +617,9 @@ const PREFIX = 'shareroom-v1-';
 const QUALITY = {
   '720-60':  { w: 1280, h: 720,  fps: 60, br: 6000000 },
   '1080':    { w: 1920, h: 1080, fps: 30, br: 5000000 },
-  '1080-60': { w: 1920, h: 1080, fps: 60, br: 10000000 },
-  'source':  { w: null, h: null, fps: 60, br: 16000000 },
+  '1080-60': { w: 1920, h: 1080, fps: 60, br: 12000000 },
+  '1440-60': { w: 2560, h: 1440, fps: 60, br: 20000000 },
+  'source':  { w: null, h: null, fps: 60, br: 30000000 },
 };
 const DEFAULT_QUALITY = 'auto';
 // Route-finding (STUN) servers: Google's is blocked in mainland China, so also offer Xiaomi's and Cloudflare's.
@@ -576,7 +703,7 @@ const STR = {
     react: 'React', chat: 'Chat', in_room: 'IN THE ROOM', close: 'Close',
     attach: 'Send a file or image (you can also paste or drag one in)', msg_ph: 'Message the room', send: 'Send',
     no_share_tip: 'Screen sharing needs a computer. You can still watch.',
-    no_share_p: 'You can watch, talk and chat here. Sharing your screen needs a computer.',
+    no_share_p: 'You can watch, talk, chat and share your camera here. Sharing your screen needs a computer.',
     room_open: c => `Room ${c} is open. Copy the invite and send it to your friends.`,
     is_here: n => `${n} is here`, joined: n => `${n} joined`, left: n => `${n} left`,
     is_sharing: n => `${n} is sharing their screen`,
@@ -614,6 +741,33 @@ const STR = {
     s_ptt: 'Push-to-talk', s_ptt_d: 'Hold Space to talk in voice',
     s_sounds: 'Sound effects', s_sounds_d: 'Joins, leaves and messages',
     s_notify: 'Desktop notifications', s_notify_d: 'When a message arrives in the background',
+    s_replay: 'Instant replay', s_replay_d: 'Keeps the last 30 seconds of every share so the clip button can save it',
+    f_phone: 'iPhone mirroring', f_movie: 'Watch together',
+    share_tip: 'Share something',
+    src_screen: 'Screen or window', src_screen_d: 'A game, app or browser tab',
+    src_phone: 'iPhone', src_phone_d: 'Mirror your phone over Wi-Fi',
+    src_camera: 'Camera', src_camera_d: 'Your webcam or phone camera',
+    src_movie: 'Watch together', src_movie_d: 'Play a video file for everyone',
+    st_stop: 'Stop',
+    your_phone: 'Your iPhone', your_camera: 'Your camera', your_movie: 'Your video',
+    k_phone: 'iPhone', k_camera: 'camera', k_movie: 'video',
+    sharing_k: (n, k) => ({ screen: `${n} is sharing their screen`, phone: `${n} is sharing their iPhone`, camera: `${n} turned on their camera`, movie: `${n} started a video for everyone` })[k] || `${n} is sharing`,
+    ph_title: 'Share your iPhone', ph_s1: 'Open Phone Bridge on this PC', ph_s1p: 'A small helper that lets your iPhone mirror to this computer.',
+    ph_s1_ok: v => `Phone Bridge is running (v${v}).`, ph_open: 'Open Phone Bridge', ph_get: 'Download it',
+    ph_opening: "Opening Phone Bridge… If nothing happens, download it, unzip it and run PhoneBridge.exe once.",
+    ph_s2: 'Mirror your iPhone', ph_s2_need: 'After step 1.',
+    ph_s2_wait: n => `On your iPhone, open Control Center, tap Screen Mirroring, then choose “${n}”.`,
+    ph_s2_conn: n => `${n} is connecting…`,
+    ph_note: 'Your iPhone and this PC need to be on the same Wi-Fi. The first time, Windows asks to let Phone Bridge through the firewall: allow it.',
+    ph_live: 'Your iPhone is live', ph_stopped: 'Your iPhone stopped mirroring', ph_need_pc: 'Phone mirroring needs Chrome or Edge on a computer.',
+    ph_err: e => `Phone Bridge: ${e}`,
+    qr_tip: 'Invite with a QR code', inv_title: 'Invite friends', inv_p: 'Scan with a phone camera to join, or send the link.',
+    lay_grid: 'Grid', lay_spot: 'Spotlight',
+    flip: 'Switch camera', clip: 'Save the last 30 seconds', clip_saved: 'Clip saved to Downloads',
+    clip_wait: 'Instant replay is still filling up. Try again in a few seconds.', clip_off: 'Turn on Instant replay in Settings to save clips',
+    play: 'Play', pause: 'Pause', movie_fail: "Couldn't play that file. Try an MP4 or WebM video.", cant_movie: "This browser can't stream a video file",
+    cam_blocked: 'Camera blocked. Allow it in the address bar, then try again.',
+    seek: 'Seek', mv_play: n => `${n} pressed play`, mv_pause: n => `${n} paused the video`, mv_seek: n => `${n} skipped in the video`,
   },
   zh: {
     lang_btn: 'EN', lang_tip: 'Switch to English',
@@ -646,7 +800,7 @@ const STR = {
     react: '表情', chat: '聊天', in_room: '房间成员', close: '关闭',
     attach: '发送文件或图片（也可以粘贴或拖进来）', msg_ph: '给大家发消息', send: '发送',
     no_share_tip: '共享屏幕需要用电脑。你仍然可以观看。',
-    no_share_p: '你可以在这里观看、语音和聊天。共享屏幕需要用电脑。',
+    no_share_p: '你可以在这里观看、语音、聊天和共享摄像头。共享屏幕需要用电脑。',
     room_open: c => `房间 ${c} 已创建。复制邀请发给朋友吧。`,
     is_here: n => `${n} 在房间里`, joined: n => `${n} 加入了`, left: n => `${n} 离开了`,
     is_sharing: n => `${n} 正在共享屏幕`,
@@ -684,6 +838,33 @@ const STR = {
     s_ptt: '按键说话', s_ptt_d: '语音时按住空格说话',
     s_sounds: '提示音', s_sounds_d: '有人加入、离开或发消息时',
     s_notify: '桌面通知', s_notify_d: '在后台收到消息时提醒',
+    s_replay: '即时回放', s_replay_d: '保留每个共享画面的最近 30 秒，按剪辑键即可保存',
+    f_phone: 'iPhone 投屏', f_movie: '一起看视频',
+    share_tip: '共享内容',
+    src_screen: '屏幕或窗口', src_screen_d: '游戏、应用或浏览器标签页',
+    src_phone: 'iPhone', src_phone_d: '通过 Wi-Fi 投屏你的手机',
+    src_camera: '摄像头', src_camera_d: '电脑摄像头或手机摄像头',
+    src_movie: '一起看视频', src_movie_d: '播放一个视频文件给大家看',
+    st_stop: '停止',
+    your_phone: '你的 iPhone', your_camera: '你的摄像头', your_movie: '你的视频',
+    k_phone: 'iPhone', k_camera: '摄像头', k_movie: '视频',
+    sharing_k: (n, k) => ({ screen: `${n} 正在共享屏幕`, phone: `${n} 正在共享 iPhone`, camera: `${n} 打开了摄像头`, movie: `${n} 开始播放视频给大家看` })[k] || `${n} 正在共享`,
+    ph_title: '共享你的 iPhone', ph_s1: '在这台电脑上打开 Phone Bridge', ph_s1p: '一个小工具，让 iPhone 可以投屏到这台电脑。',
+    ph_s1_ok: v => `Phone Bridge 已运行（v${v}）。`, ph_open: '打开 Phone Bridge', ph_get: '下载',
+    ph_opening: '正在打开 Phone Bridge…如果没有反应，请先下载、解压，然后运行一次 PhoneBridge.exe。',
+    ph_s2: '在 iPhone 上投屏', ph_s2_need: '完成第 1 步后进行。',
+    ph_s2_wait: n => `在 iPhone 上打开控制中心，点“屏幕镜像”，然后选择“${n}”。`,
+    ph_s2_conn: n => `${n} 正在连接…`,
+    ph_note: 'iPhone 和这台电脑需要连接同一个 Wi-Fi。第一次使用时，Windows 会询问是否允许 Phone Bridge 通过防火墙，请选择允许。',
+    ph_live: '你的 iPhone 已开始共享', ph_stopped: '你的 iPhone 已停止投屏', ph_need_pc: 'iPhone 投屏需要在电脑上用 Chrome 或 Edge。',
+    ph_err: e => `Phone Bridge：${e}`,
+    qr_tip: '用二维码邀请', inv_title: '邀请朋友', inv_p: '用手机相机扫码加入，或者发送链接。',
+    lay_grid: '网格', lay_spot: '聚焦',
+    flip: '切换摄像头', clip: '保存最近 30 秒', clip_saved: '剪辑已保存到“下载”文件夹',
+    clip_wait: '即时回放还在缓冲，请几秒后再试。', clip_off: '请在设置里打开“即时回放”才能保存剪辑',
+    play: '播放', pause: '暂停', movie_fail: '无法播放这个文件，请换一个 MP4 或 WebM 视频。', cant_movie: '这个浏览器无法共享视频文件',
+    cam_blocked: '摄像头被阻止了。请在地址栏允许使用摄像头后重试。',
+    seek: '进度', mv_play: n => `${n} 点了播放`, mv_pause: n => `${n} 暂停了视频`, mv_seek: n => `${n} 调整了视频进度`,
   },
 };
 let lang = store.get('lang', null) || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
@@ -702,29 +883,36 @@ function setLang(l, animate = true) {
   lang = l; store.set('lang', l);
   const run = () => {
     applyI18n();
-    if (peer) { renderPeople(); renderTyping(); if (myMic) updateMuteBtn(); }
+    if (peer) { renderPeople(); renderTyping(); if (myMic) updateMuteBtn(); for (const t of tiles.values()) t.whoName.textContent = tileLabel(t.id); renderShareMenu(); if ($('phoneDlg').open) phone.renderDlg(); }
     syncGpuNote();
   };
   animate ? withTransition(run) : run();
 }
 document.querySelectorAll('.lang-toggle').forEach(b => b.onclick = () => setLang(lang === 'en' ? 'zh' : 'en'));
 
-const settings = Object.assign({ quality: DEFAULT_QUALITY, mode: 'motion', audio: true, ptt: false, sounds: true, notify: false }, store.get('settings', {}));
+const settings = Object.assign({ quality: DEFAULT_QUALITY, mode: 'motion', audio: true, ptt: false, sounds: true, notify: false, replay: true }, store.get('settings', {}));
 if (settings.quality !== 'auto' && !QUALITY[settings.quality]) settings.quality = DEFAULT_QUALITY; // e.g. the old 30 fps '720' preset
 if (!store.get('auto-q', false)) { if (['1080', '1080-60'].includes(settings.quality)) settings.quality = DEFAULT_QUALITY; store.set('auto-q', true); store.set('settings', settings); }
 const quality = () => settings.quality === 'auto' ? QUALITY[gpuEncode === false ? '720-60' : '1080-60'] : (QUALITY[settings.quality] || QUALITY['1080-60']);
 
 let peer = null, door = null, roomCode = '', leaving = false, audioCtx = null;
 const me = { name: '' };
-const persons = new Map();     // peerId -> {conn, name, color, sharing, voice, muted}
-const screenCalls = new Map(); // peerId -> outgoing screen call
+const persons = new Map();     // peerId -> {conn, name, color, sharing, srcs, voice, muted}
+// Everything a person shares is a "source": screen, phone (iPhone via Phone Bridge), camera, movie (watch together).
+// Each source is its own call to each friend and its own tile, keyed "peerId|kind".
+const KINDS = ['screen', 'phone', 'camera', 'movie'];
+const mine = new Map();        // kind -> {stream, calls: Map(peerId -> call), stop()}
 const micCalls = new Map();    // peerId -> voice call (either direction)
 const voices = new Map();      // peerId -> {audio, an, call}
-const tiles = new Map();       // peerId -> tile
-const strokes = new Map();     // target peerId -> Map(strokeId -> {color, pts})
+const tiles = new Map();       // "peerId|kind" -> tile
+const strokes = new Map();     // tile key -> Map(strokeId -> {color, pts})
 const typers = new Map();      // peerId -> last typing time
 const chatLog = [];            // recent text messages for late joiners
-let myScreen = null, myMic = null, myMicAn = null, focusId = null, unread = 0, chatUnread = 0, strokeSeq = 0, vtSeq = 0;
+let myMic = null, myMicAn = null, focusId = null, spotId = null, unread = 0, chatUnread = 0, strokeSeq = 0, vtSeq = 0;
+let layout = store.get('layout', 'grid');
+const keyOf = (id, kind) => `${id}|${kind}`;
+const ownerOf = key => String(key).split('|')[0];
+const kindOf = key => String(key).split('|')[1] || 'screen';
 let lastGroup = null;          // for grouping consecutive chat messages
 
 // ---------- helpers ----------
@@ -734,7 +922,7 @@ function randCode() { let s = ''; for (let i = 0; i < 6; i++) s += CODE_CHARS[Ma
 function nameOf(id) { return id === peer?.id ? tr('you') : (persons.get(id)?.name || tr('someone')); }
 function timeStr(ts) { return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
-function stamp() { return new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-'); }
+function stamp() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace(/[:T]/g, '-'); } // local time
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function isNarrow() { return matchMedia('(max-width: 860px)').matches; }
 function withTransition(fn) {
@@ -881,11 +1069,13 @@ function enterRoom() {
     if (isNarrow()) $('main').classList.add('chat-closed');
   });
   if (/^https?:$/.test(location.protocol)) history.replaceState(null, '', '#' + roomCode);
-  if (!navigator.mediaDevices?.getDisplayMedia) {
-    for (const b of [$('share'), $('emptyShare')]) { b.disabled = true; }
-    tipKey($('share'), 'no_share_tip');
+  if (!canScreen) {
+    // phones: no screen sharing in the browser, but the camera works
+    $('emptyShare').hidden = true; $('emptyPhone').hidden = true;
     const ep = $('empty').querySelector('p'); ep.dataset.i18n = 'no_share_p'; ep.textContent = tr('no_share_p');
   }
+  if (!canPhone) $('emptyPhone').hidden = true;
+  applyLayout();
   $('chatToggle').classList.toggle('on', chatVisible());
   sys(tr('room_open', roomCode));
   renderPeople();
@@ -929,13 +1119,14 @@ function wireConn(c) {
   c.on('open', () => {
     c.send({ type: 'hello', name: me.name, ...myState() });
     if (c._askHistory) c.send({ type: 'need-history' });
-    if (myScreen) callScreen(c.peer);
+    for (const kind of mine.keys()) callSource(kind, c.peer);
+    const mv = mine.get('movie'); if (mv) c.send(mv.stateMsg());
   });
   c.on('data', m => { try { onData(c, m); } catch (e) { console.warn(e); } });
   c.on('close', () => gone(c));
   c.on('error', () => gone(c));
 }
-function myState() { return { sharing: !!myScreen, voice: !!myMic, muted: isMuted() }; }
+function myState() { return { sharing: mine.size > 0, srcs: [...mine.keys()], voice: !!myMic, muted: isMuted() }; }
 function sendAll(m) { for (const p of persons.values()) if (p.conn.open) p.conn.send(m); }
 function broadcastState() { sendAll({ type: 'state', ...myState() }); renderPeople(); }
 
@@ -950,7 +1141,7 @@ function onData(c, m) {
       if (initOld <= initNew) { c.close(); return; }
       old.conn.close();
     }
-    persons.set(id, { conn: c, name: cleanName(m.name), color: colorFor(id), sharing: !!m.sharing, voice: !!m.voice, muted: !!m.muted });
+    persons.set(id, { conn: c, name: cleanName(m.name), color: colorFor(id), sharing: !!m.sharing, srcs: srcList(m), voice: !!m.voice, muted: !!m.muted });
     if (!old) {
       sys(tr(c._out ? 'is_here' : 'joined', cleanName(m.name)));
       if (!c._out) { beep(520, .12); toast(tr('joined', cleanName(m.name))); }
@@ -961,12 +1152,14 @@ function onData(c, m) {
   if (!p) return;
   switch (m.type) {
     case 'bye': gone(c); break;
-    case 'state':
-      if (m.sharing && !p.sharing) toast(tr('is_sharing', p.name));
-      p.sharing = !!m.sharing; p.voice = !!m.voice; p.muted = !!m.muted;
-      if (!p.sharing) removeTile(id);
+    case 'state': {
+      const srcs = srcList(m);
+      for (const k of srcs) if (!p.srcs.includes(k)) toast(tr('sharing_k', p.name, k));
+      for (const k of p.srcs) if (!srcs.includes(k)) removeTile(keyOf(id, k));
+      p.sharing = !!m.sharing; p.srcs = srcs; p.voice = !!m.voice; p.muted = !!m.muted;
       if (!p.voice) dropVoice(id); else ensureVoiceLink(id);
       renderPeople(); break;
+    }
     case 'chat': {
       const text = String(m.text || '').slice(0, 2000); if (!text) return;
       typers.delete(id); renderTyping();
@@ -989,14 +1182,23 @@ function onData(c, m) {
     case 'typing': typers.set(id, Date.now()); renderTyping(); setTimeout(renderTyping, 3200); break;
     case 'react': showReaction(String(m.emoji).slice(0, 8), p.name); break;
     case 'ping': if (tiles.has(m.target)) showPing(m.target, +m.x, +m.y, p.name, p.color); break;
+    case 'laser': if (tiles.has(m.target)) showLaser(m.target, id, m.x == null ? null : +m.x, +m.y, p.name, p.color); break;
+    case 'movie': if (tiles.has(keyOf(id, 'movie'))) tiles.get(keyOf(id, 'movie')).movieState?.(m); break;
+    case 'movie-cmd': mine.get('movie')?.command(m, p.name); break;
     case 'draw': if (tiles.has(m.target) && Array.isArray(m.pts)) addPts(m.target, String(m.sid), p.color, m.pts.slice(0, 500)); break;
     case 'clear': clearDrawing(m.target); break;
     case 'rec': {
-      sys(tr('rec_msg', p.name, m.on, m.target === peer.id, nameOf(m.target)));
-      if (m.on && m.target === peer.id) toast(tr('rec_you', p.name));
+      const owner = ownerOf(m.target);
+      sys(tr('rec_msg', p.name, m.on, owner === peer.id, nameOf(owner)));
+      if (m.on && owner === peer.id) toast(tr('rec_you', p.name));
       break;
     }
   }
+}
+// what a friend is sharing; older versions only say sharing yes/no, which means their screen
+function srcList(m) {
+  if (Array.isArray(m.srcs)) return m.srcs.filter(k => KINDS.includes(k));
+  return m.sharing ? ['screen'] : [];
 }
 
 function gone(c) {
@@ -1004,8 +1206,8 @@ function gone(c) {
   if (leaving || !p || p.conn !== c) return;
   persons.delete(id);
   sys(tr('left', p.name)); beep(330, .12);
-  removeTile(id); dropVoice(id);
-  screenCalls.get(id)?.close(); screenCalls.delete(id);
+  removeTilesOf(id); dropVoice(id);
+  for (const s of mine.values()) { s.calls.get(id)?.close(); s.calls.delete(id); }
   typers.delete(id); renderTyping(); renderPeople();
   if (!door) claimDoor();
 }
@@ -1018,38 +1220,126 @@ function onCall(call) {
     micCalls.set(call.peer, call); wireMicCall(call);
     return;
   }
+  const kind = KINDS.includes(call.metadata?.kind) ? call.metadata.kind : 'screen';
+  const key = keyOf(call.peer, kind);
   call.answer(undefined, { sdpTransform: tuneSdp });
-  call.on('stream', s => addTile(call.peer, s, call));
-  call.on('close', () => { if (tiles.get(call.peer)?.call === call) removeTile(call.peer); });
+  call.on('stream', s => addTile(key, s, call));
+  call.on('close', () => { if (tiles.get(key)?.call === call) removeTile(key); });
 }
 
-// ---------- screen sharing ----------
-async function startShare() {
-  if (myScreen) return stopShare();
+// ---------- sharing: screen, iPhone, camera, watch together ----------
+const canScreen = !!navigator.mediaDevices?.getDisplayMedia;
+const canCamera = !!navigator.mediaDevices?.getUserMedia;
+const canMovie = 'captureStream' in HTMLMediaElement.prototype;
+const canPhone = canScreen && 'VideoDecoder' in window && 'WebSocket' in window;
+const SOURCES = [
+  { kind: 'screen', icon: 'share', ok: () => canScreen },
+  { kind: 'phone', icon: 'phone', ok: () => canPhone },
+  { kind: 'camera', icon: 'video', ok: () => canCamera },
+  { kind: 'movie', icon: 'film', ok: () => canMovie },
+];
+function renderShareMenu() {
+  const m = $('shareMenu'); m.textContent = '';
+  for (const s of SOURCES) {
+    const on = mine.has(s.kind) || (s.kind === 'phone' && phone.pending);
+    const b = el('button', 'mitem' + (on ? ' on' : '')); b.type = 'button'; b.setAttribute('role', 'menuitem');
+    b.disabled = !s.ok();
+    const ic = el('span', 'ic'); ic.innerHTML = I(on ? 'stop' : s.icon);
+    const txt = el('span'); txt.append(el('b', '', tr('src_' + s.kind)), el('small', '', tr('src_' + s.kind + '_d')));
+    b.append(ic, txt, el('span', 'state', on ? tr('st_stop') : ''));
+    b.onclick = () => { setShareMenu(false); toggleSource(s.kind); };
+    m.append(b);
+  }
+}
+function setShareMenu(open) {
+  if (open) renderShareMenu();
+  $('shareMenu').classList.toggle('open', open); $('share').setAttribute('aria-expanded', open);
+}
+$('share').onclick = e => { e.stopPropagation(); setPop(false); setShareMenu(!$('shareMenu').classList.contains('open')); };
+$('emptyShare').onclick = () => toggleSource('screen');
+$('emptyPhone').onclick = () => toggleSource('phone');
+function toggleSource(kind) {
+  if (mine.has(kind)) return stopSource(kind);
+  if (kind === 'screen') return startScreen();
+  if (kind === 'phone') return phone.open();
+  if (kind === 'camera') return startCamera();
+  if (kind === 'movie') return $('movieIn').click();
+}
+function syncShareBtn() {
+  const live = mine.size > 0;
+  $('share').classList.toggle('live', live);
+  renderShareMenu();
+}
+
+// start sending a source to everyone; opts.stop runs when it ends
+function goLive(kind, stream, opts = {}) {
+  const s = { kind, stream, calls: new Map(), stop: opts.stop || (() => {}), ...opts.extra };
+  mine.set(kind, s);
+  const key = keyOf(peer.id, kind);
+  addTile(key, stream, null);
+  for (const id of persons.keys()) callSource(kind, id);
+  syncShareBtn(); broadcastState();
+  return s;
+}
+function stopSource(kind) {
+  const s = mine.get(kind); if (!s) return;
+  mine.delete(kind);
+  try { s.stop(); } catch (e) { console.warn(e); }
+  s.stream.getTracks().forEach(t => t.stop());
+  for (const c of s.calls.values()) c.close();
+  removeTile(keyOf(peer.id, kind));
+  syncShareBtn(); broadcastState();
+}
+function callSource(kind, id) {
+  const s = mine.get(kind); if (!s) return;
+  s.calls.get(id)?.close();
+  const call = peer.call(id, s.stream, { metadata: { kind, name: me.name }, sdpTransform: tuneSdp });
+  if (!call) return;
+  s.calls.set(id, call);
+  tuneSender(call, kind);
+}
+
+async function startScreen() {
   const q = quality();
   const video = { frameRate: { ideal: q.fps, max: q.fps } };
   if (q.w) { video.width = { ideal: q.w, max: q.w }; video.height = { ideal: q.h, max: q.h }; }
-  try { myScreen = await navigator.mediaDevices.getDisplayMedia({ video, audio: settings.audio }); }
-  catch { myScreen = null; return; }
-  const vt = myScreen.getVideoTracks()[0];
+  let stream;
+  try { stream = await navigator.mediaDevices.getDisplayMedia({ video, audio: settings.audio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false }); }
+  catch { return; }
+  if (mine.has('screen')) stopSource('screen');
+  const vt = stream.getVideoTracks()[0];
   vt.contentHint = settings.mode === 'detail' ? 'detail' : 'motion';
-  vt.addEventListener('ended', stopShare);
-  addTile(peer.id, myScreen, null);
-  if (store.get('hidePreview', false)) tiles.get(peer.id)?.setPreview(true);
-  for (const id of persons.keys()) callScreen(id);
-  setDockBtn($('share'), 'stop', 'stop', 'stop_sharing'); $('share').classList.add('live');
+  vt.addEventListener('ended', () => stopSource('screen'));
+  goLive('screen', stream);
+  if (store.get('hidePreview', false)) tiles.get(keyOf(peer.id, 'screen'))?.setPreview(true);
   toast(tr('live_toast'));
-  broadcastState();
 }
-$('share').onclick = startShare;
-$('emptyShare').onclick = startShare;
 
-function callScreen(id) {
-  screenCalls.get(id)?.close();
-  const call = peer.call(id, myScreen, { metadata: { kind: 'screen', name: me.name }, sdpTransform: tuneSdp });
-  if (!call) return;
-  screenCalls.set(id, call);
-  tuneSender(call);
+// camera: webcam on a PC, front/back camera on a phone
+let camFacing = 'user';
+async function getCamera() {
+  return navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 60 } }, audio: false });
+}
+async function startCamera() {
+  let stream;
+  try { stream = await getCamera(); } catch { return toast(tr('cam_blocked'), true); }
+  const vt = stream.getVideoTracks()[0]; vt.contentHint = 'motion';
+  vt.addEventListener('ended', () => stopSource('camera'));
+  goLive('camera', stream);
+  tiles.get(keyOf(peer.id, 'camera'))?.el.classList.toggle('mirror', camFacing === 'user');
+}
+async function flipCamera() {
+  const s = mine.get('camera'); if (!s) return;
+  camFacing = camFacing === 'user' ? 'environment' : 'user';
+  let fresh;
+  try { s.stream.getVideoTracks()[0].stop(); fresh = await getCamera(); } catch { return stopSource('camera'); }
+  const nt = fresh.getVideoTracks()[0]; nt.contentHint = 'motion';
+  nt.addEventListener('ended', () => stopSource('camera'));
+  for (const t of s.stream.getVideoTracks()) s.stream.removeTrack(t);
+  s.stream.addTrack(nt);
+  for (const c of s.calls.values()) for (const snd of c.peerConnection?.getSenders() || []) if (snd.track?.kind === 'video' || !snd.track) snd.replaceTrack(nt).catch(() => {});
+  const t = tiles.get(keyOf(peer.id, 'camera'));
+  if (t) { t.video.srcObject = s.stream; t.el.classList.toggle('mirror', camFacing === 'user'); }
 }
 // Screen video: prefer H.264, which most PCs encode on the graphics card, so 1080p60 doesn't
 // choke the CPU like software VP8 does; then VP9, VP8, AV1. Also start at a high bitrate
@@ -1064,15 +1354,23 @@ function tuneSdp(sdp) {
     const rank = pt => ({ H264: 0, VP9: 1, VP8: 2, AV1: 3 })[codec[pt]] ?? 9;
     const parts = L[m].split(' '), pts = parts.slice(3);
     L[m] = parts.slice(0, 3).concat(pts.map((pt, i) => [pt, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0])).join(' ');
-    const kbps = Math.round(quality().br / 1000);
+    // ceiling only: each sender's own maxBitrate (set in tuneSender) decides the real rate
+    const kbps = Math.round(Math.max(quality().br, 14000000) / 1000);
     for (let i = m; i < end; i++) {
       const f = L[i].match(/^a=fmtp:(\d+) /);
       if (f && rank(f[1]) < 9 && !L[i].includes('x-google-start-bitrate')) L[i] += `;x-google-start-bitrate=${Math.min(4000, kbps)};x-google-max-bitrate=${kbps}`;
     }
+    // shared sound (games, videos, the iPhone): stereo Opus at near-transparent quality instead of mono voice settings
+    const opus = L.find(l => /^a=rtpmap:(\d+) opus\//i.test(l))?.match(/^a=rtpmap:(\d+)/)?.[1];
+    if (opus) {
+      const i = L.findIndex(l => l.startsWith(`a=fmtp:${opus} `));
+      const add = 'stereo=1;sprop-stereo=1;maxaveragebitrate=256000;maxplaybackrate=48000;cbr=0';
+      if (i >= 0 && !L[i].includes('stereo=1')) L[i] += ';' + add;
+    }
     return L.join(nl);
   } catch { return sdp; }
 }
-async function tuneSender(call) {
+async function tuneSender(call, kind = 'screen') {
   const q = quality();
   for (let i = 0; i < 40 && !call.peerConnection; i++) await sleep(100);
   const pc = call.peerConnection; if (!pc) return;
@@ -1081,26 +1379,24 @@ async function tuneSender(call) {
       if (s.track?.kind !== 'video') continue;
       const prm = s.getParameters();
       if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
-      // if the capture is bigger than the chosen quality, let the encoder shrink it (cheaper than encoding full size)
-      const capH = s.track.getSettings?.().height || 0;
-      const scale = q.h && capH > q.h ? Math.round((capH / q.h) * 100) / 100 : 1;
-      Object.assign(prm.encodings[0], { maxBitrate: q.br, maxFramerate: q.fps, scaleResolutionDownBy: scale, priority: 'high', networkPriority: 'high' });
+      // if the picture has more pixels than the chosen quality, let the encoder shrink it (cheaper than encoding full size).
+      // Counting pixels (not height) keeps tall phone pictures sharp.
+      const st = s.track.getSettings?.() || {};
+      const px = (st.width || 0) * (st.height || 0), qpx = q.w ? q.w * q.h : 0;
+      let scale = qpx && px > qpx * 1.05 ? Math.round(Math.sqrt(px / qpx) * 100) / 100 : 1;
+      if (kind === 'phone') scale = 1; // the phone already sends a sensible size; keep every pixel
+      // a video file keeps its own resolution up to 1440p, whatever the screen-quality setting
+      if (kind === 'movie') scale = px > 2560 * 1440 * 1.05 ? Math.round(Math.sqrt(px / (2560 * 1440)) * 100) / 100 : 1;
+      const br = kind === 'camera' ? Math.min(q.br, 6000000) : kind === 'phone' || kind === 'movie' ? Math.max(q.br, 14000000) : q.br;
+      Object.assign(prm.encodings[0], { maxBitrate: br, maxFramerate: kind === 'camera' ? 30 : kind === 'phone' ? 120 : q.fps, /* the phone's frames arrive in bursts over Wi-Fi; a 60 cap would drop some */ scaleResolutionDownBy: scale, priority: 'high', networkPriority: 'high' });
       // games/video: drop resolution before frames; text/code: keep it sharp
-      prm.degradationPreference = settings.mode === 'detail' ? 'maintain-resolution' : 'maintain-framerate';
+      prm.degradationPreference = settings.mode === 'detail' && kind === 'screen' ? 'maintain-resolution' : 'maintain-framerate';
       s.setParameters(prm).catch(() => { delete prm.degradationPreference; s.setParameters(prm).catch(() => {}); });
     }
   };
   if (pc.connectionState === 'connected') apply();
   pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'connected') apply(); });
-}
-function stopShare() {
-  if (!myScreen) return;
-  myScreen.getTracks().forEach(t => t.stop()); myScreen = null;
-  for (const c of screenCalls.values()) c.close();
-  screenCalls.clear();
-  removeTile(peer.id);
-  setDockBtn($('share'), 'share', 'share', 'share_your_screen'); $('share').classList.remove('live');
-  broadcastState();
+  call._retune = apply;
 }
 function setDockBtn(b, icon, label, tip) {
   // label and tip are text keys, so a language switch can re-translate them
@@ -1108,30 +1404,288 @@ function setDockBtn(b, icon, label, tip) {
   tipKey(b, tip);
 }
 
+// ---------- watch together: play a video file to everyone ----------
+// The file plays in your own tile; that player is captured and sent like a screen, so everyone sees the same
+// frame at the same moment. Anyone can play, pause or seek: the controls ask the owner's player to do it.
+$('movieIn').onchange = () => { const f = $('movieIn').files[0]; $('movieIn').value = ''; if (f) startMovie(f); };
+async function startMovie(file) {
+  if (mine.has('movie')) stopSource('movie');
+  const key = keyOf(peer.id, 'movie');
+  const t = addTile(key, null, null);
+  t.isSource = true;
+  const v = t.video, url = URL.createObjectURL(file);
+  v.srcObject = null; v.muted = false; v.preload = 'auto'; v.src = url;
+  try {
+    await new Promise((ok, bad) => { v.onloadedmetadata = ok; v.onerror = bad; });
+    await v.play();
+  } catch { removeTile(key); URL.revokeObjectURL(url); return toast(tr('movie_fail'), true); }
+  const stream = v.captureStream();
+  for (const vt of stream.getVideoTracks()) vt.contentHint = 'motion';
+  const name = file.name.slice(0, 80);
+  const s = goLive('movie', stream, {
+    stop: () => { clearInterval(t.movieSend); v.pause(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); },
+    extra: {
+      stateMsg: () => ({ type: 'movie', paused: v.paused, t: v.currentTime, d: isFinite(v.duration) ? v.duration : 0, name }),
+      command(m, who) {
+        if (m.op === 'toggle') { if (v.paused) { if (v.ended) v.currentTime = 0; v.play().catch(() => {}); } else v.pause(); }
+        else if (m.op === 'seek' && isFinite(+m.t)) v.currentTime = Math.max(0, Math.min(+m.t, v.duration || 0));
+        else return;
+        if (who !== tr('you')) sys(tr(m.op === 'seek' ? 'mv_seek' : v.paused ? 'mv_pause' : 'mv_play', who));
+      },
+    },
+  });
+  const send = () => { if (mine.get('movie') !== s) return; const m = s.stateMsg(); sendAll(m); t.movieState?.(m); };
+  for (const ev of ['play', 'pause', 'seeked', 'ended', 'durationchange']) v.addEventListener(ev, send);
+  t.movieSend = setInterval(send, 2000);
+  send();
+}
+function buildMovieBar(t) {
+  const bar = el('div', 'mbar'), pb = el('button', 'tbtn'), seek = el('input'), time = el('span', 'time');
+  pb.type = 'button'; seek.type = 'range'; seek.min = 0; seek.max = 1000; seek.value = 0; seek.setAttribute('aria-label', tr('seek'));
+  bar.append(pb, seek, time); t.el.append(bar);
+  let st = { paused: true, t: 0, d: 0, at: performance.now() }, dragging = false;
+  const fmt = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  const now = () => Math.min(st.paused ? st.t : st.t + (performance.now() - st.at) / 1000, st.d || Infinity);
+  const render = () => {
+    pb.innerHTML = I(st.paused ? 'play' : 'pause'); tipKey(pb, st.paused ? 'play' : 'pause');
+    if (!dragging && st.d) seek.value = Math.round(now() / st.d * 1000);
+    if (!dragging) time.textContent = `${fmt(now())} / ${fmt(st.d)}`;
+    t.el.classList.toggle('paused', st.paused);
+  };
+  t.movieState = m => { st = { paused: !!m.paused, t: +m.t || 0, d: +m.d || 0, at: performance.now() }; render(); };
+  const cmd = m => t.isMe ? mine.get('movie')?.command(m, tr('you')) : sendTo(ownerOf(t.id), { type: 'movie-cmd', ...m });
+  pb.onclick = e => { e.stopPropagation(); cmd({ op: 'toggle' }); st.paused = !st.paused; st.t = now(); st.at = performance.now(); render(); };
+  seek.oninput = () => { dragging = true; time.textContent = `${fmt(seek.value / 1000 * st.d)} / ${fmt(st.d)}`; };
+  seek.onchange = () => { dragging = false; const to = seek.value / 1000 * st.d; cmd({ op: 'seek', t: to }); st.t = to; st.at = performance.now(); render(); };
+  for (const ev of ['pointerdown', 'click', 'dblclick']) bar.addEventListener(ev, e => e.stopPropagation());
+  t.movieTimer = setInterval(render, 500);
+  render();
+}
+function sendTo(id, m) { const c = persons.get(id)?.conn; if (c?.open) c.send(m); }
+
+// ---------- iPhone through Phone Bridge ----------
+// Phone Bridge (a small app on this PC) is an AirPlay receiver: the iPhone mirrors to it over Wi-Fi and it passes
+// the phone's H.264 video and sound to this page on a local connection. The graphics card decodes the video
+// (WebCodecs) and the frames go straight into a video track, so the phone is shared at its own resolution and frame rate.
+const BRIDGE_URL = 'ws://127.0.0.1:52170';
+const PCM_WORKLET = `
+// Plays the phone's sound from a small buffer. Wi-Fi delivers it in bursts and the phone's clock drifts from
+// this PC's, so: wait for 80 ms before starting, and when more than 160 ms has built up, play 1% faster
+// (inaudible) until it is back. Only a half-second pile-up is skipped outright.
+const RATE = 44100, TARGET = RATE * 0.08, HIGH = RATE * 0.16, MAX = RATE * 0.5;
+class PcmPlayer extends AudioWorkletProcessor {
+  constructor() {
+    super(); this.buf = new Float32Array(RATE * 2 * 2); this.r = 0; this.w = 0; this.n = 0; this.on = false; this.k = 0;
+    this.port.onmessage = e => {
+      const d = e.data, L = this.buf.length;
+      for (let i = 0; i < d.length; i++) { this.buf[this.w] = d[i]; this.w = (this.w + 1) % L; }
+      this.n = Math.min(L, this.n + d.length);
+      if (this.n > MAX * 2) { const drop = (this.n - TARGET * 2) & ~1; this.r = (this.r + drop) % L; this.n -= drop; }
+    };
+  }
+  process(_, outs) {
+    const o = outs[0], A = o[0], B = o[1] || o[0], L = this.buf.length;
+    if (!this.on && this.n >= TARGET * 2) this.on = true;
+    for (let i = 0; i < A.length; i++) {
+      if (this.on && this.n >= 4) {
+        A[i] = this.buf[this.r]; B[i] = this.buf[(this.r + 1) % L]; this.r = (this.r + 2) % L; this.n -= 2;
+        if (this.n > HIGH * 2 && ++this.k % 100 === 0) { this.r = (this.r + 2) % L; this.n -= 2; }
+      } else { A[i] = B[i] = 0; this.on = false; }
+    }
+    return true;
+  }
+}
+registerProcessor('pcm-player', PcmPlayer);`;
+const phone = {
+  ws: null, st: null, pending: false, connected: false, opening: false,
+  dec: null, codec: '', needKey: true, ts: { last: null, acc: 0 },
+  gen: null, writer: null, cv: null, cvTrack: null, actx: null, node: null, stream: null,
+  frames: 0, fps: 0, fpsT: 0, w: 0, h: 0, hw: '',
+  open() {
+    if (!canPhone) return toast(tr('ph_need_pc'), true);
+    if (mine.has('phone')) return;
+    this.pending = true; this.opening = false; syncShareBtn();
+    this.renderDlg(); $('phoneDlg').showModal();
+    this.connect();
+  },
+  cancel() {
+    // closing the dialog before the phone shows up
+    this.pending = false; syncShareBtn();
+    if (!mine.has('phone')) this.teardown();
+  },
+  connect() {
+    if (this.ws) return;
+    let ws; try { ws = new WebSocket(BRIDGE_URL); } catch { return this.retry(); }
+    ws.binaryType = 'arraybuffer'; this.ws = ws;
+    ws.onopen = () => { this.connected = true; this.opening = false; this.renderDlg(); };
+    ws.onmessage = e => { try { typeof e.data === 'string' ? this.onStatus(JSON.parse(e.data)) : this.onBin(new Uint8Array(e.data)); } catch (err) { console.warn('bridge', err); } };
+    ws.onclose = () => {
+      const was = this.connected; this.ws = null; this.connected = false; this.st = null;
+      if (mine.has('phone')) { stopSource('phone'); toast(tr('ph_stopped'), true); return; }
+      if (this.pending) { this.renderDlg(); this.retry(was ? 1000 : 1500); }
+    };
+  },
+  retry(ms = 1500) { clearTimeout(this.rt); this.rt = setTimeout(() => { if (this.pending && !this.ws) this.connect(); }, ms); },
+  onStatus(m) {
+    // the bridge is about to send the frames since the last keyframe: decode them all, show only the newest
+    if (m.t === 'gop') { this.resetDecoder(); this.needKey = true; this.skip = Math.max(0, (m.n | 0) - 1); return; }
+    if (m.t !== 'status') return;
+    const prev = this.st; this.st = m;
+    if (m.error) toast(tr('ph_err', m.error), true);
+    if (prev?.phone && !m.phone && mine.has('phone')) { stopSource('phone'); toast(tr('ph_stopped')); return; }
+    if (!m.live) { this.needKey = true; this.resetDecoder(); }
+    this.renderDlg();
+  },
+  onBin(u) {
+    if (u[0] === 2) return this.onAudio(u.subarray(6));
+    if (u[0] !== 1) return;
+    const key = u[1] === 1, data = u.subarray(6);
+    const ts = new DataView(u.buffer, u.byteOffset + 2, 4).getUint32(0);
+    if (this.needKey && !key) return; // the bridge sends a keyframe about every second
+    if (key) {
+      const codec = avcCodec(data);
+      if (codec && (codec !== this.codec || !this.dec || this.dec.state !== 'configured')) { this.configure(codec); }
+    }
+    if (!this.dec || this.dec.state !== 'configured') return;
+    // 90 kHz RTP clock -> microseconds, keeping it rising across wrap-around
+    const t = this.ts; if (t.last !== null) t.acc += ((ts - t.last) >>> 0) <= 0x7fffffff ? ((ts - t.last) >>> 0) : 0; t.last = ts;
+    try { this.dec.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: Math.round(t.acc / 90 * 1000), data })); this.needKey = false; }
+    catch { this.needKey = true; this.resetDecoder(); }
+  },
+  configure(codec) {
+    this.resetDecoder(); this.codec = codec;
+    // prefer the graphics card; if it refuses this stream, the next keyframe retries in software
+    const hw = !this.hwFailed;
+    this.dec = new VideoDecoder({ output: f => this.onFrame(f), error: e => { console.warn('decoder', e); if (hw) this.hwFailed = true; this.needKey = true; this.dec = null; this.codec = ''; } });
+    try { this.dec.configure({ codec, optimizeForLatency: true, hardwareAcceleration: hw ? 'prefer-hardware' : 'no-preference' }); this.hw = hw ? 'GPU' : 'CPU'; }
+    catch { this.dec = null; this.codec = ''; }
+  },
+  resetDecoder() { try { this.dec?.close(); } catch {} this.dec = null; },
+  onFrame(f) {
+    if (this.skip > 0) { this.skip--; f.close(); return; }
+    this.frames++;
+    this.w = f.displayWidth; this.h = f.displayHeight;
+    if (!this.stream) this.makeStream();
+    if (this.writer) { this.writer.write(f).catch(() => {}); }
+    else {
+      if (this.cv.width !== f.displayWidth || this.cv.height !== f.displayHeight) { this.cv.width = f.displayWidth; this.cv.height = f.displayHeight; }
+      this.cv.getContext('2d').drawImage(f, 0, 0); f.close();
+    }
+    if (this.pending && !mine.has('phone')) this.goLive();
+  },
+  makeStream() {
+    let vt;
+    if ('MediaStreamTrackGenerator' in window) {
+      this.gen = new MediaStreamTrackGenerator({ kind: 'video' }); this.writer = this.gen.writable.getWriter(); vt = this.gen;
+    } else {
+      this.cv = document.createElement('canvas'); vt = this.cv.captureStream(60).getVideoTracks()[0];
+    }
+    vt.contentHint = settings.mode === 'detail' ? 'detail' : 'motion';
+    const tracks = [vt];
+    try {
+      this.actx = new AudioContext({ sampleRate: 44100, latencyHint: 'interactive' });
+      const dest = this.actx.createMediaStreamDestination();
+      const url = URL.createObjectURL(new Blob([PCM_WORKLET], { type: 'text/javascript' }));
+      this.actx.audioWorklet.addModule(url).then(() => {
+        if (!this.actx) return;
+        this.node = new AudioWorkletNode(this.actx, 'pcm-player', { outputChannelCount: [2] });
+        this.node.connect(dest);
+      }).catch(e => console.warn('audio', e));
+      tracks.push(dest.stream.getAudioTracks()[0]);
+    } catch (e) { console.warn('audio', e); }
+    this.stream = new MediaStream(tracks);
+  },
+  onAudio(b) {
+    if (!this.node) return;
+    if (this.actx.state === 'suspended') this.actx.resume().catch(() => {});
+    const n = b.length >> 1, out = new Float32Array(n), dv = new DataView(b.buffer, b.byteOffset, n * 2);
+    for (let i = 0; i < n; i++) out[i] = dv.getInt16(i * 2, false) / 32768;
+    this.node.port.postMessage(out, [out.buffer]);
+  },
+  goLive() {
+    this.pending = false;
+    closeDialog($('phoneDlg'));
+    goLive('phone', this.stream, { stop: () => this.teardown() });
+    toast(tr('ph_live'));
+  },
+  teardown() {
+    this.pending = false; clearTimeout(this.rt);
+    const ws = this.ws; this.ws = null; try { ws?.close(); } catch {}
+    this.connected = false; this.st = null;
+    this.resetDecoder(); this.codec = ''; this.needKey = true; this.skip = 0; this.ts = { last: null, acc: 0 };
+    try { this.writer?.close(); } catch {} this.writer = null; this.gen = null; this.cv = null;
+    try { this.actx?.close(); } catch {} this.actx = null; this.node = null;
+    this.stream = null; this.frames = 0;
+  },
+  statsText() {
+    const now = performance.now();
+    if (now - this.fpsT > 1500) { this.fps = Math.round(this.frames * 1000 / Math.max(1, now - this.fpsT)); this.frames = 0; this.fpsT = now; }
+    return this.w ? `iPhone ${this.w}×${this.h} · ${this.fps} fps · ${this.hw}` : '';
+  },
+  renderDlg() {
+    const s1 = $('phStep1'), s2 = $('phStep2');
+    s1.className = 'step ' + (this.connected ? 'done' : 'active');
+    s1.querySelector('.n').textContent = this.connected ? '✓' : '1';
+    $('phS1p').textContent = this.connected ? tr('ph_s1_ok', this.st?.v || '?') : this.opening ? tr('ph_opening') : tr('ph_s1p');
+    $('phS1acts').hidden = this.connected;
+    s2.className = 'step ' + (this.connected ? 'active' : 'later');
+    const p = $('phS2p'); p.textContent = '';
+    if (!this.connected) p.textContent = tr('ph_s2_need');
+    else { p.append(el('span', 'waitdot')); p.append(this.st?.phone ? tr('ph_s2_conn', this.st.phone) : tr('ph_s2_wait', this.st?.name || 'ShareRoom')); }
+  },
+};
+// codec string (avc1.PPCCLL) from the stream's SPS, so the decoder knows the profile and level
+function avcCodec(d) {
+  for (let i = 0; i + 4 < d.length; i++) {
+    if (d[i] === 0 && d[i + 1] === 0 && d[i + 2] === 1 && (d[i + 3] & 31) === 7) {
+      const h = x => x.toString(16).padStart(2, '0');
+      return `avc1.${h(d[i + 4])}${h(d[i + 5])}${h(d[i + 6])}`;
+    }
+  }
+  return '';
+}
+$('phOpen').onclick = () => { phone.opening = true; phone.renderDlg(); location.href = 'shareroom-bridge://start'; phone.retry(800); };
+$('closePhone').onclick = () => { closeDialog($('phoneDlg')); phone.cancel(); };
+$('phoneDlg').addEventListener('cancel', e => { e.preventDefault(); closeDialog($('phoneDlg')); phone.cancel(); });
+
 // ---------- tiles ----------
-function addTile(id, stream, call) {
-  let t = tiles.get(id);
+function addTile(key, stream, call) {
+  let t = tiles.get(key);
   if (!t) {
-    t = buildTile(id); tiles.set(id, t);
-    withTransition(() => { $('tiles').append(t.el); updateEmpty(); });
+    t = buildTile(key); tiles.set(key, t);
+    // a friend's phone or camera that just started takes the spotlight
+    if (ownerOf(key) !== peer.id && kindOf(key) !== 'screen') spotId = key;
+    withTransition(() => { $('tiles').append(t.el); updateEmpty(); applyLayout(); });
   }
   t.call = call;
-  if (t.video.srcObject !== stream) {
-    t.video.srcObject = stream;
-    t.video.play().catch(() => { t.video.muted = true; t.video.play().catch(() => {}); t.setVolIcon?.(); toast(tr('click_speaker')); });
+  if (stream && t.stream !== stream) {
+    t.stream = stream;
+    if (!t.isSource && !t.previewOff) {
+      t.video.srcObject = stream;
+      t.video.play().catch(() => { t.video.muted = true; t.video.play().catch(() => {}); t.setVolIcon?.(); toast(tr('click_speaker')); });
+    }
+    refreshReplays();
   }
+  return t;
+}
+function tileLabel(key) {
+  const owner = ownerOf(key), kind = kindOf(key);
+  if (owner === peer.id) return tr({ screen: 'your_screen', phone: 'your_phone', camera: 'your_camera', movie: 'your_movie' }[kind]);
+  return kind === 'screen' ? nameOf(owner) : `${nameOf(owner)} · ${tr('k_' + kind)}`;
 }
 
 function buildTile(id) {
-  const isMe = id === peer.id;
-  const t = { id, drawMode: false };
+  const isMe = ownerOf(id) === peer.id, kind = kindOf(id);
+  const t = { id, kind, isMe, drawMode: false };
   t.el = el('div', 'tile');
   t.el.style.viewTransitionName = 'tile' + (++vtSeq);
-  t.video = el('video'); t.video.autoplay = true; t.video.playsInline = true; t.video.muted = isMe;
+  t.video = el('video'); t.video.autoplay = true; t.video.playsInline = true;
+  // your own screen and camera stay silent for you; your iPhone and your video play so you hear them too
+  t.video.muted = isMe && (kind === 'screen' || kind === 'camera');
   t.canvas = el('canvas');
-  const who = el('div', 'chip who'); who.style.setProperty('--c', isMe ? colorFor(peer.id) : colorFor(id));
-  const whoName = el('span', '', isMe ? tr('your_screen') : nameOf(id)); if (isMe) whoName.dataset.i18n = 'your_screen';
-  who.append(el('i'), whoName);
+  const who = el('div', 'chip who'); who.style.setProperty('--c', colorFor(ownerOf(id)));
+  t.whoName = el('span', '', tileLabel(id));
+  who.append(el('i'), t.whoName);
   t.stats = el('div', 'chip stats');
   t.live = el('div', 'chip live', tr('LIVE')); t.live.dataset.i18n = 'LIVE';
   const tools = el('div', 'tools');
@@ -1139,7 +1693,7 @@ function buildTile(id) {
     const b = el('button', 'tbtn'); b.type = 'button'; b.innerHTML = I(icon); tipKey(b, tip);
     b.onclick = e => { e.stopPropagation(); fn(b); }; tools.append(b); return b;
   };
-  if (!isMe) {
+  if (!t.video.muted || !isMe) {
     const vol = el('div', 'vol');
     const vb = el('button', 'tbtn'); vb.type = 'button'; tipKey(vb, 'mute_stream');
     t.setVolIcon = () => { vb.innerHTML = I(t.video.muted ? 'vol-x' : 'vol'); tipKey(vb, t.video.muted ? 'unmute_stream' : 'mute_stream'); };
@@ -1152,15 +1706,17 @@ function buildTile(id) {
   btn('pencil', 'draw', b => { t.drawMode = !t.drawMode; b.classList.toggle('on', t.drawMode); t.el.classList.toggle('drawing', t.drawMode); if (t.drawMode) toast(tr('draw_toast')); });
   btn('eraser', 'clear', () => { clearDrawing(id); sendAll({ type: 'clear', target: id }); });
   btn('camera', 'screenshot', () => screenshot(t));
+  t.clipBtn = btn('replay', 'clip', () => saveClip(t));
   t.recBtn = btn('rec', 'record', b => toggleRecord(t, b));
+  if (isMe && kind === 'camera' && canCamera) btn('flip', 'flip', flipCamera);
   if (document.pictureInPictureEnabled) btn('pip', 'popout', () => t.video.requestPictureInPicture().catch(() => {}));
   btn('focus', 'focus', () => setFocus(focusId === id ? null : id));
   btn('full', 'fullscreen', () => toggleFullscreen(t.el));
-  if (isMe) {
+  if (isMe && (kind === 'screen' || kind === 'phone')) {
     // not drawing your own screen back to you saves GPU work while you game; friends still see it
     t.setPreview = off => {
       t.previewOff = off; store.set('hidePreview', off);
-      t.video.srcObject = off ? null : myScreen;
+      t.video.srcObject = off ? null : t.stream;
       if (!off) t.video.play().catch(() => {});
       t.el.classList.toggle('nopreview', off);
       t.eyeBtn.innerHTML = I(off ? 'eye' : 'eye-off');
@@ -1171,20 +1727,33 @@ function buildTile(id) {
   }
 
   t.el.append(t.video, t.canvas, who, t.stats, t.live, tools);
+  if (kind === 'movie') buildMovieBar(t);
   wireCanvas(t);
   t.ro = new ResizeObserver(() => redraw(id)); t.ro.observe(t.el);
-  t.video.addEventListener('resize', () => redraw(id));
+  // tall pictures (phones held upright) get a tall tile
+  t.video.addEventListener('resize', () => {
+    const w = t.video.videoWidth, h = t.video.videoHeight;
+    if (w && h) { t.el.style.setProperty('--ar', `${w} / ${h}`); t.el.classList.toggle('tall', w / h < 0.9); }
+    redraw(id);
+  });
+  // in spotlight, clicking a small tile makes it the big one
+  t.el.addEventListener('click', () => { if (layout === 'spot' && spotId !== id && tiles.size > 1) { spotId = id; withTransition(applyLayout); } }, true);
   return t;
 }
 function removeTile(id) {
   const t = tiles.get(id); if (!t) return;
   if (t.rec && t.rec.state !== 'inactive') t.rec.stop();
+  stopReplay(t);
   if (document.pictureInPictureElement === t.video) document.exitPictureInPicture().catch(() => {});
+  clearInterval(t.movieTimer);
   t.ro.disconnect(); tiles.delete(id); strokes.delete(id);
   if (focusId === id) setFocus(null);
+  if (spotId === id) spotId = null;
   t.el.classList.add('leaving');
-  setTimeout(() => { t.el.remove(); updateEmpty(); }, reducedMotion.matches ? 0 : 180);
+  setTimeout(() => { t.el.remove(); updateEmpty(); applyLayout(); }, reducedMotion.matches ? 0 : 180);
+  refreshReplays();
 }
+function removeTilesOf(owner) { for (const k of [...tiles.keys()]) if (ownerOf(k) === owner) removeTile(k); }
 function updateEmpty() { $('empty').hidden = tiles.size > 0; }
 function setFocus(id) {
   withTransition(() => {
@@ -1193,6 +1762,23 @@ function setFocus(id) {
     $('tiles').classList.toggle('focused', !!id);
   });
 }
+// grid: everything the same size; spotlight: one big share, the others in a strip
+function applyLayout() {
+  const live = [...tiles.keys()];
+  $('layoutSeg').hidden = live.length < 2;
+  $('layoutSeg').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === layout));
+  const spot = layout === 'spot' && live.length > 1;
+  if (spot && !tiles.has(spotId)) spotId = live.find(k => ownerOf(k) !== peer.id) || live[0];
+  $('tiles').classList.toggle('spot', spot);
+  for (const [k, t] of tiles) t.el.classList.toggle('big', spot && k === spotId);
+  // keep the big one first so the strip lines up beside it
+  if (spot && tiles.get(spotId)?.el !== $('tiles').querySelector('.tile')) $('tiles').prepend(tiles.get(spotId).el);
+}
+$('layoutSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  layout = b.dataset.v; store.set('layout', layout);
+  withTransition(applyLayout);
+});
 function toggleFullscreen(node) { document.fullscreenElement ? document.exitFullscreen() : node.requestFullscreen?.().catch(() => {}); }
 
 function screenshot(t) {
@@ -1201,20 +1787,30 @@ function screenshot(t) {
   const ctx = c.getContext('2d'); ctx.drawImage(v, 0, 0);
   const cr = contentRect(v), dpr = t.canvas.width / Math.max(1, t.canvas.clientWidth), sx = c.width / cr.w, sy = c.height / cr.h;
   ctx.drawImage(t.canvas, 0, 0, t.canvas.width, t.canvas.height, -cr.x * sx, -cr.y * sy, (t.canvas.width / dpr) * sx, (t.canvas.height / dpr) * sy);
-  c.toBlob(b => { if (b) { download(b, `ShareRoom-${nameOf(t.id)}-${stamp()}.png`); toast(tr('shot_saved')); } }, 'image/png');
+  c.toBlob(b => { if (b) { download(b, `ShareRoom-${fileTag(t)}-${stamp()}.png`); toast(tr('shot_saved')); } }, 'image/png');
   // quick shutter flash
   t.el.animate([{ filter: 'brightness(1.8)' }, { filter: 'none' }], { duration: 260, easing: 'ease-out' });
 }
+function fileTag(t) { return `${nameOf(ownerOf(t.id))}${t.kind === 'screen' ? '' : '-' + t.kind}`.replace(/[\\/:*?"<>|\s]+/g, '_'); }
+// MP4 (H.264, usually on the graphics card) plays everywhere; WebM is the fallback
+function recType() {
+  if (typeof MediaRecorder === 'undefined') return null;
+  return ['video/mp4;codecs=avc1.640033,mp4a.40.2', 'video/mp4;codecs=avc1,opus', 'video/mp4', 'video/webm;codecs=h264,opus', 'video/webm;codecs=vp9,opus', 'video/webm'].find(x => MediaRecorder.isTypeSupported(x)) || '';
+}
+const extOf = mime => (mime || '').includes('mp4') ? 'mp4' : 'webm';
+function newRecorder(stream, bps) {
+  const type = recType();
+  return new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: bps, audioBitsPerSecond: 192000 });
+}
 function toggleRecord(t, b) {
   if (t.rec && t.rec.state !== 'inactive') { t.rec.stop(); return; }
-  if (typeof MediaRecorder === 'undefined') return toast(tr('cant_record'), true);
-  const type = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find(x => MediaRecorder.isTypeSupported(x)) || '';
+  if (recType() === null) return toast(tr('cant_record'), true);
   const chunks = [];
-  try { t.rec = new MediaRecorder(t.video.srcObject || (t.id === peer.id ? myScreen : null), type ? { mimeType: type } : undefined); } catch { return toast(tr('rec_fail'), true); }
+  try { t.rec = newRecorder(t.stream, 16000000); } catch { return toast(tr('rec_fail'), true); }
   t.rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   t.rec.onstop = () => {
     b.classList.remove('rec'); t.live.classList.remove('rec'); t.live.dataset.i18n = 'LIVE'; t.live.textContent = tr('LIVE');
-    download(new Blob(chunks, { type: t.rec.mimeType || 'video/webm' }), `ShareRoom-${nameOf(t.id)}-${stamp()}.${(t.rec.mimeType || '').includes('mp4') ? 'mp4' : 'webm'}`);
+    download(new Blob(chunks, { type: t.rec.mimeType || 'video/webm' }), `ShareRoom-${fileTag(t)}-${stamp()}.${extOf(t.rec.mimeType)}`);
     sendAll({ type: 'rec', target: t.id, on: false });
     toast(tr('rec_saved'));
   };
@@ -1223,9 +1819,65 @@ function toggleRecord(t, b) {
   sendAll({ type: 'rec', target: t.id, on: true });
   toast(tr('rec_started'));
 }
+
+// ---------- instant replay: the clip button saves the last 30+ seconds ----------
+// Two recorders take turns: each restarts every 60 s, 30 s apart, so one of them always holds at least
+// the last 30 s. Only friends' shares get a buffer (games already have their own replay for your screen),
+// at most two at a time, so the graphics card's encoder isn't overloaded.
+const REPLAY_MS = 30000, REPLAY_MAX = 2;
+function refreshReplays() {
+  const want = settings.replay && recType() !== null
+    ? [...tiles.values()].filter(t => !t.isMe && t.stream).slice(0, REPLAY_MAX) : [];
+  for (const t of tiles.values()) if (!want.includes(t)) stopReplay(t);
+  for (const t of want) if (!t.replay || t.replay.stream !== t.stream) startReplay(t);
+  for (const t of tiles.values()) t.clipBtn.hidden = !t.replay;
+}
+function startReplay(t) {
+  stopReplay(t);
+  t.replay = { stream: t.stream, slots: [] };
+}
+function stopReplay(t) {
+  if (!t.replay) return;
+  for (const s of t.replay.slots) if (s) try { s.mr.stop(); } catch {}
+  t.replay = null;
+}
+function replaySlot(t) {
+  const s = { chunks: [], t0: performance.now() };
+  try { s.mr = newRecorder(t.replay.stream, 8000000); } catch { return null; }
+  s.mr.ondataavailable = e => { if (e.data.size) s.chunks.push(e.data); };
+  s.mr.onstop = () => { if (s.onDone) s.onDone(new Blob(s.chunks, { type: s.mr.mimeType || 'video/webm' })); s.chunks = []; };
+  s.mr.onerror = () => { s.dead = true; };
+  try { s.mr.start(1000); } catch { return null; }
+  return s;
+}
+setInterval(() => {
+  for (const t of tiles.values()) {
+    const r = t.replay; if (!r) continue;
+    const now = performance.now(), age = s => s ? now - s.t0 : -1;
+    for (let i = 0; i < 2; i++) {
+      const s = r.slots[i];
+      if (s && (s.dead || age(s) >= 2 * REPLAY_MS)) { try { s.mr.stop(); } catch {} r.slots[i] = replaySlot(t); }
+    }
+    if (!r.slots[0]) r.slots[0] = replaySlot(t);
+    else if (!r.slots[1] && age(r.slots[0]) >= REPLAY_MS) r.slots[1] = replaySlot(t);
+  }
+}, 1000);
+function saveClip(t) {
+  const r = t.replay;
+  if (!r) return toast(tr('clip_off'), true);
+  const now = performance.now();
+  // the youngest recorder that already holds 30 s, else the oldest one
+  const slots = r.slots.map((s, i) => ({ s, i })).filter(x => x.s && !x.s.dead);
+  const ok = slots.filter(x => now - x.s.t0 >= REPLAY_MS).sort((a, b) => b.s.t0 - a.s.t0)[0] || slots.sort((a, b) => a.s.t0 - b.s.t0)[0];
+  if (!ok || now - ok.s.t0 < 5000) return toast(tr('clip_wait'), true);
+  ok.s.onDone = blob => { download(blob, `ShareRoom-clip-${fileTag(t)}-${stamp()}.${extOf(blob.type)}`); toast(tr('clip_saved')); };
+  try { ok.s.mr.stop(); } catch {}
+  r.slots[ok.i] = replaySlot(t);
+  t.el.animate([{ boxShadow: '0 0 0 3px var(--coral)' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 500, easing: 'ease-out' });
+}
 async function updateStats() {
   for (const t of tiles.values()) {
-    if (t.id === peer.id) { t.stats.textContent = await senderStats(); continue; }
+    if (t.isMe) { t.stats.textContent = await senderStats(t.kind); continue; }
     const v = t.video; let txt = v.videoWidth ? `${v.videoHeight}p` : tr('connecting');
     const pc = t.call?.peerConnection;
     if (pc) {
@@ -1247,16 +1899,17 @@ async function updateStats() {
 // GPU encoding -> go up to 1080p60; CPU encoding that is struggling -> drop to 720p60 (keeping 60 fps).
 let cpuStrain = 0;
 function adaptAuto(w) {
-  if (settings.quality !== 'auto' || !myScreen) return;
+  const scr = mine.get('screen');
+  if (settings.quality !== 'auto' || !scr) return;
   cpuStrain = w.gpu === false && w.why === 'cpu' ? cpuStrain + 1 : 0;
   let next = null;
   if (w.gpu === true && gpuEncode !== true) { gpuEncode = true; next = '1080-60'; }
   else if (cpuStrain >= 3 && gpuEncode !== false) { gpuEncode = false; next = '720-60'; }
   if (!next) return;
   cpuStrain = 0;
-  const q = QUALITY[next], vt = myScreen.getVideoTracks()[0];
+  const q = QUALITY[next], vt = scr.stream.getVideoTracks()[0];
   vt.applyConstraints({ width: { ideal: q.w, max: q.w }, height: { ideal: q.h, max: q.h }, frameRate: { ideal: q.fps, max: q.fps } })
-    .catch(() => {}).finally(() => { for (const c of screenCalls.values()) tuneSender(c); });
+    .catch(() => {}).finally(() => { for (const c of scr.calls.values()) c._retune?.(); });
   syncGpuNote();
 }
 // true when this connection's active route goes through a TURN relay (uses the Cloudflare allowance)
@@ -1269,12 +1922,13 @@ function isRelayed(rep) {
   return relayed;
 }
 // what I'm actually sending (worst viewer), and what's holding it back
-async function senderStats() {
-  const vt = myScreen?.getVideoTracks()[0];
+async function senderStats(kind) {
+  const src = mine.get(kind); if (!src) return '';
+  const vt = src.stream.getVideoTracks()[0];
   const cap = vt?.getSettings?.() || {};
-  const capTxt = cap.height ? tr('capturing', cap.height, Math.round(cap.frameRate || 0)) : '';
+  const capTxt = kind === 'phone' ? phone.statsText() : cap.height ? tr('capturing', cap.height, Math.round(cap.frameRate || 0)) : '';
   let worst = null;
-  for (const call of screenCalls.values()) {
+  for (const call of src.calls.values()) {
     const pc = call.peerConnection; if (!pc) continue;
     try {
       const rep = await pc.getStats();
@@ -1286,8 +1940,8 @@ async function senderStats() {
       });
     } catch {}
   }
-  if (!worst) return screenCalls.size ? tr('connecting') : (capTxt || tr('waiting_viewers'));
-  adaptAuto(worst);
+  if (!worst) return src.calls.size ? tr('connecting') : (capTxt || tr('waiting_viewers'));
+  if (kind === 'screen') adaptAuto(worst);
   const why = { cpu: tr('lim_cpu'), bandwidth: tr('lim_net') }[worst.why] || '';
   const enc = worst.gpu === true ? tr('on_gpu') : worst.gpu === false ? tr('on_cpu') : '';
   return `${tr('sending')} ${worst.h || '?'}p · ${worst.fps} fps${worst.codec ? ' · ' + worst.codec + enc : ''}${why}${worst.relay ? ' · ' + tr('relay_tag') : ''}`;
@@ -1305,14 +1959,17 @@ function toNorm(t, e) {
 }
 const clamp = v => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000;
 function wireCanvas(t) {
-  let cur = null, lastSend = 0;
+  let cur = null, lastSend = 0, laser = false, lastLaser = 0;
   const flush = () => { if (cur && cur.pending.length) { sendAll({ type: 'draw', target: t.id, sid: cur.sid, pts: cur.pending }); cur.pending = []; lastSend = Date.now(); } };
+  // click = ping; click and hold = a laser dot that follows your mouse for everyone
   t.canvas.addEventListener('pointerdown', e => {
     const [x, y] = toNorm(t, e);
     if (!t.drawMode) {
       if (x < 0 || x > 1 || y < 0 || y > 1) return;
+      if (layout === 'spot' && !t.el.classList.contains('big') && tiles.size > 1) return;
       showPing(t.id, x, y, tr('you'), colorFor(peer.id));
       sendAll({ type: 'ping', target: t.id, x, y });
+      laser = true; try { t.canvas.setPointerCapture(e.pointerId); } catch {}
       return;
     }
     try { t.canvas.setPointerCapture(e.pointerId); } catch {}
@@ -1321,12 +1978,22 @@ function wireCanvas(t) {
     addPts(t.id, cur.sid, colorFor(peer.id), [p]);
   });
   t.canvas.addEventListener('pointermove', e => {
+    if (laser) {
+      const now = Date.now(); if (now - lastLaser < 33) return; lastLaser = now;
+      const [x, y] = toNorm(t, e), p = [clamp(x), clamp(y)];
+      showLaser(t.id, peer.id, p[0], p[1], tr('you'), colorFor(peer.id));
+      sendAll({ type: 'laser', target: t.id, x: p[0], y: p[1] });
+      return;
+    }
     if (!cur) return;
     const [x, y] = toNorm(t, e), p = [clamp(x), clamp(y)];
     cur.pending.push(p); addPts(t.id, cur.sid, colorFor(peer.id), [p]);
     if (Date.now() - lastSend > 50) flush();
   });
-  const end = () => { flush(); cur = null; };
+  const end = () => {
+    if (laser) { laser = false; if (lastLaser) { showLaser(t.id, peer.id, null); sendAll({ type: 'laser', target: t.id, x: null }); } lastLaser = 0; }
+    flush(); cur = null;
+  };
   t.canvas.addEventListener('pointerup', end);
   t.canvas.addEventListener('pointercancel', end);
   t.canvas.addEventListener('dblclick', () => { if (!t.drawMode) toggleFullscreen(t.el); });
@@ -1364,6 +2031,16 @@ function showPing(target, x, y, who, color) {
   d.append(el('span', '', who)); t.el.append(d);
   setTimeout(() => d.remove(), 1500);
 }
+function showLaser(target, from, x, y, who, color) {
+  const t = tiles.get(target); if (!t) return;
+  t.lasers ||= new Map();
+  let d = t.lasers.get(from);
+  if (x == null || !isFinite(x) || !isFinite(y)) { if (d) { d.remove(); t.lasers.delete(from); } return; }
+  if (!d) { d = el('div', 'laser'); d.style.setProperty('--c', color); d.append(el('span', '', who)); t.el.append(d); t.lasers.set(from, d); }
+  const cr = contentRect(t.video);
+  d.style.left = (cr.x + x * cr.w) + 'px'; d.style.top = (cr.y + y * cr.h) + 'px';
+  clearTimeout(d._t); d._t = setTimeout(() => { d.remove(); t.lasers.delete(from); }, 4000);
+}
 
 // ---------- reactions ----------
 for (const e of REACTIONS) {
@@ -1373,7 +2050,8 @@ for (const e of REACTIONS) {
 }
 function setPop(open) { $('reactPop').classList.toggle('open', open); $('reactBtn').setAttribute('aria-expanded', open); $('reactBtn').classList.toggle('on', open); }
 $('reactBtn').onclick = e => { e.stopPropagation(); setPop(!$('reactPop').classList.contains('open')); };
-document.addEventListener('click', e => { if (!e.target.closest('.pop-wrap')) setPop(false); });
+document.addEventListener('click', e => { if (!e.target.closest('.pop-wrap')) { setPop(false); setShareMenu(false); } });
+$('reactBtn').addEventListener('click', () => setShareMenu(false));
 function showReaction(emoji, who) {
   const f = el('div', 'float', emoji); f.append(el('small', '', who));
   f.style.left = (10 + Math.random() * 75) + '%';
@@ -1435,7 +2113,7 @@ $('mute').onclick = () => { if (!settings.ptt) setMuted(!isMuted()); };
 const typingTarget = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
 document.addEventListener('keydown', e => {
   if (e.code === 'Space' && settings.ptt && myMic && !typingTarget(e)) { e.preventDefault(); if (!e.repeat) setMuted(false); }
-  if (e.key === 'Escape') { setPop(false); if (focusId && !document.fullscreenElement) setFocus(null); }
+  if (e.key === 'Escape') { setPop(false); setShareMenu(false); if (focusId && !document.fullscreenElement) setFocus(null); }
 });
 document.addEventListener('keyup', e => { if (e.code === 'Space' && settings.ptt && myMic) setMuted(true); });
 window.addEventListener('blur', () => { if (settings.ptt && myMic && !isMuted()) setMuted(true); });
@@ -1599,7 +2277,7 @@ function showFile(fromId, who, color, name, mime, blob) {
 // ---------- invite ----------
 async function copyInvite() {
   let text = tr('invite_code', roomCode);
-  if (/^https?:$/.test(location.protocol)) text = tr('invite_link', `${location.href.split('#')[0]}#${roomCode}`);
+  if (/^https?:$/.test(location.protocol)) text = tr('invite_link', `${location.origin}${location.pathname}#${roomCode}`);
   try { await navigator.clipboard.writeText(text); }
   catch { prompt(tr('copy_prompt'), text); return; }
   const pill = $('codePill'); pill.classList.add('copied'); setTimeout(() => pill.classList.remove('copied'), 1600);
@@ -1607,6 +2285,22 @@ async function copyInvite() {
 }
 $('codePill').onclick = copyInvite;
 $('emptyInvite').onclick = copyInvite;
+// QR code: friends point their phone camera at it and land in the room
+function inviteUrl() { return /^https?:$/.test(location.protocol) ? `${location.origin}${location.pathname}#${roomCode}` : `https://lennonhiew.github.io/shareroom/#${roomCode}`; }
+$('qrBtn').onclick = () => {
+  const url = inviteUrl();
+  $('inviteCode').textContent = roomCode; $('inviteUrl').textContent = url;
+  const box = $('qrBox'); box.textContent = '';
+  if (typeof qrcode === 'function') {
+    const q = qrcode(0, 'M'); q.addData(url); q.make();
+    box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  }
+  $('inviteDlg').showModal();
+};
+$('inviteCopy').onclick = () => { closeDialog($('inviteDlg')); copyInvite(); };
+$('closeInvite').onclick = () => closeDialog($('inviteDlg'));
+$('inviteDlg').addEventListener('cancel', e => { e.preventDefault(); closeDialog($('inviteDlg')); });
+$('inviteDlg').addEventListener('click', e => { if (e.target === $('inviteDlg')) closeDialog($('inviteDlg')); });
 $('leave').onclick = () => { cleanup(true); location.replace(location.pathname); };
 
 // ---------- settings ----------
@@ -1631,6 +2325,7 @@ document.querySelectorAll('.switch').forEach(i => i.addEventListener('change', a
   }
   if (k === 'ptt' && myMic) setMuted(settings.ptt);
   store.set('settings', settings);
+  if (k === 'replay') refreshReplays();
 }));
 $('settingsBtn').onclick = () => { syncSettingsUI(); $('settings').showModal(); };
 function closeDialog(d = $('settings')) {
@@ -1743,7 +2438,8 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigat
 function cleanup(final) {
   leaving = true;
   try { sendAll({ type: 'bye' }); } catch {}
-  myScreen?.getTracks().forEach(t => t.stop());
+  for (const s of mine.values()) { try { s.stop(); } catch {} s.stream.getTracks().forEach(t => t.stop()); }
+  mine.clear(); phone.teardown();
   myMic?.getTracks().forEach(t => t.stop());
   peer?.destroy(); door?.destroy();
   peer = door = null; persons.clear(); roomCode = '';
