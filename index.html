@@ -1304,7 +1304,12 @@ async function startScreen() {
   const video = { frameRate: { ideal: q.fps, max: q.fps } };
   if (q.w) { video.width = { ideal: q.w, max: q.w }; video.height = { ideal: q.h, max: q.h }; }
   let stream;
-  try { stream = await navigator.mediaDevices.getDisplayMedia({ video, audio: settings.audio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false }); }
+  // "Share system audio" records everything the PC plays, including friends' voices coming out of this page,
+  // which would be sent straight back to them as an echo. restrictOwnAudio leaves this page's sound out;
+  // browsers without it get echo cancellation instead (lower music quality, but no echo).
+  const own = !!navigator.mediaDevices.getSupportedConstraints().restrictOwnAudio;
+  const audio = own ? { restrictOwnAudio: true, echoCancellation: false, noiseSuppression: false, autoGainControl: false } : { echoCancellation: true };
+  try { stream = await navigator.mediaDevices.getDisplayMedia({ video, audio: settings.audio ? audio : false }); }
   catch { return; }
   if (mine.has('screen')) stopSource('screen');
   const vt = stream.getVideoTracks()[0];
